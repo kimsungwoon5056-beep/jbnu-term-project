@@ -365,6 +365,21 @@ describe('점검 12회차에서 찾은 것', () => {
     expect(world.swings.filter((swing) => swing.owner === 'a')).toHaveLength(0)
   })
 
+  it('준비 시간보다 더 늦게 받은 휘두르기도 그 뒤의 패링이 튕겨 낸다(세 번째 화면: 휘두르기 0.5초, 패링 0.3초 늦음)', () => {
+    const world = duel()
+    // 디톡스 3타의 준비는 0.2초: 0.5초 늦게 받으면 준비를 다 건너뛰어도 0.3초가 남는다.
+    spawnEvent(world, { k: 'shot', s: 'detox', c: 2, o: 'a', x: 100, y: 220, a: 0, m: 4 }, { ahead: 0.5 })
+    parry(world, 0.3)
+    expect(world.swings.filter((swing) => swing.owner === 'a')).toHaveLength(0)
+  })
+
+  it('늦게 받은 되감기도 그 뒤의 패링이 지운다(되감기 0.5초, 패링 0.3초 늦음)', () => {
+    const world = duel()
+    spawnEvent(world, { k: 'skill', s: 'video', o: 'a', x: 100, y: 220, a: 0 }, { ahead: 0.5 })
+    parry(world, 0.3)
+    expect(world.timers.some((timer) => timer.part.owner === 'a' && timer.part.kind === 'teleport')).toBe(false)
+  })
+
   it('늦게 받은 패링은 패링 뒤에 쓴 되감기를 지우지 않는다', () => {
     const world = duel()
     spawnEvent(world, { k: 'skill', s: 'video', o: 'a', x: 100, y: 220, a: 0 })

@@ -221,8 +221,9 @@ export function swingPhase(swing) {
 // 제품(Factory Method): 시전 이벤트로 만들어 place(world)로 세계에 놓인다.
 // anchor: 'owner'면 판정 기준점이 그 화면에서 보이는 주인의 지금 자리(제자리 공격), 'origin'이면 이벤트의 시작 자리(움직이며 때리는 기술).
 export class Swing {
-  constructor({ owner, x, y, a, move, m = 1, anchor = 'owner', t = 0, key = null, c = 0 }) {
-    Object.assign(this, { owner, x, y, a, move, m, anchor, t, key, c })
+  // lag: 늦게 받아 준비 단계를 건너뛰고도 남은 늦음(초). t + lag = 주인이 휘두르기 시작한 뒤 지난 시간(늦은 패링이 앞뒤를 가릴 때 쓴다).
+  constructor({ owner, x, y, a, move, m = 1, anchor = 'owner', t = 0, key = null, c = 0, lag = 0 }) {
+    Object.assign(this, { owner, x, y, a, move, m, anchor, t, key, c, lag })
     this.hits = new Set()
     this.done = false
     this.stepped = false
@@ -234,9 +235,10 @@ export class Swing {
 
   // 늦게 받은 이벤트: 늦은 만큼 준비 단계를 건너뛴다(타격 단계는 줄이지 않는다).
   caughtUp(ahead) {
-    const skip = Math.min(Math.max(0, ahead), this.move.windup)
-    if (skip <= 0) return this
-    return new Swing({ ...this, t: this.t + skip })
+    const late = Math.max(0, ahead)
+    if (late <= 0) return this
+    const skip = Math.min(late, this.move.windup)
+    return new Swing({ ...this, t: this.t + skip, lag: this.lag + late - skip })
   }
 
   // 같은 주인의 회복 중인 휘두르기는 끝낸다(연속기로 회복을 끊음).

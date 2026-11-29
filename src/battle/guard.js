@@ -53,7 +53,7 @@ export class Parried {
   place(world) {
     const target = playerById(world, this.target)
     if (!target?.alive) return
-    for (const swing of world.swings) if (swing.owner === target.id && swing.t >= this.late) swing.done = true
+    for (const swing of world.swings) if (swing.owner === target.id && swing.t + (swing.lag ?? 0) >= this.late) swing.done = true
     world.swings = world.swings.filter((swing) => !swing.done)
     // 늦게 놓일 되감기(순간이동)도 튕겨 낸다: 패링하고도 상대가 안전한 곳으로 돌아가 반격할 틈이 없어지지 않게
     const before = (timer) => (timer.total ?? Infinity) - timer.delay >= this.late
