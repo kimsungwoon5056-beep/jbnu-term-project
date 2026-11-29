@@ -177,14 +177,20 @@ export class Lunge {
 
 // 순간이동: (x, y)로. delay가 있으면 그만큼 뒤에(되감기).
 export class Teleport {
-  constructor({ owner, x, y, delay = 0 }) {
-    Object.assign(this, { owner, x, y, delay })
+  constructor({ owner, x, y, delay = 0, lag = 0 }) {
+    Object.assign(this, { owner, x, y, delay, lag })
     this.kind = 'teleport' // 패링이 늦게 놓일 되감기를 찾을 표시(빌드하면 클래스 이름이 바뀌어 이름으로는 못 찾는다)
+  }
+
+  // 늦게 받은 만큼을 기억한다(늦은 패링이 이 되감기보다 먼저였는지 가릴 때 쓴다). 놓이는 때는 앞당기지 않는다.
+  caughtUp(ahead) {
+    return ahead > 0 ? new Teleport({ ...this, lag: ahead }) : this
   }
 
   place(world) {
     if (this.delay > 0) {
-      world.timers.push({ delay: this.delay, total: this.delay, part: new Teleport({ ...this, delay: 0 }) }) // total: 지난 시간을 셀 수 있게(늦은 패링)
+      // total - delay = 주인이 쓴 뒤 지난 시간(늦게 받은 만큼 더한다)
+      world.timers.push({ delay: this.delay, total: this.delay + this.lag, part: new Teleport({ ...this, delay: 0 }) })
       return
     }
     const player = playerById(world, this.owner)

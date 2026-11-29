@@ -851,6 +851,11 @@ button.chip:hover:not(:disabled) {
   padding-right: 4px;
 }
 
+/* 횟수·걸음 칸은 여섯 자리(100000보)까지 잘리지 않게 넓힌다(PC의 올림·내림 단추 자리 포함). */
+.count-input input[type='number'] {
+  width: 6.4em;
+}
+
 .phone-more > summary {
   cursor: pointer;
   font-weight: 700;

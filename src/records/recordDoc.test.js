@@ -82,4 +82,16 @@ describe('firestoreErrorMessage', () => {
     expect(late).toContain('저장될 수 있')
     expect(firestoreErrorMessage('deadline-exceeded', 'record', 'load')).not.toContain('저장될 수 있')
   })
+
+  it('지우기 시간 초과는 "지워질 수 있으니"로, 내 모습·전적은 확인할 곳을 맞게 안내한다(내 모습에는 목록이 없다)', () => {
+    const remove = firestoreErrorMessage('deadline-exceeded', 'record', 'delete')
+    expect(remove).toContain('지워질 수 있')
+    expect(remove).not.toContain('저장될')
+    const profile = firestoreErrorMessage('deadline-exceeded', 'profile', 'save')
+    expect(profile).toContain('내 모습')
+    expect(profile).not.toContain('목록')
+    expect(firestoreErrorMessage('deadline-exceeded', 'match', 'save')).not.toContain('목록')
+    // 지우기 거절은 저장 거절과 같은 안내(날짜 창)
+    expect(firestoreErrorMessage('permission-denied', 'record', 'delete')).toContain('7일')
+  })
 })

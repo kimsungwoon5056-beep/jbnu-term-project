@@ -24,7 +24,7 @@ import { fromMatchDoc, toMatchDoc } from './matchDoc'
 // 결과는 언제나 { ok, message, ... }로 돌려준다. 화면은 Firebase 오류 코드 대신 이 모양만 다룬다.
 
 // 인터넷이 끊기면 Firestore 쓰기는 다시 연결될 때까지 끝나지 않는다. 기다리다 안내로 바꾼다(lib/withTimeout.js).
-// op: save | load — 같은 실패라도 안내가 다르다(recordDoc.firestoreErrorMessage).
+// op: save | delete | load — 같은 실패라도 안내가 다르다(recordDoc.firestoreErrorMessage).
 async function run(what, action, op = 'load') {
   try {
     return { ok: true, message: '', ...(await withTimeout(action())) }
@@ -76,7 +76,7 @@ export class FirestoreRecordRepository {
   async remove(dateKey, todayKey) {
     const plan = planDelete({ dateKey, todayKey })
     if (!plan.ok) return plan
-    return run('record', () => deleteDoc(this.ref(dateKey)), 'save')
+    return run('record', () => deleteDoc(this.ref(dateKey)), 'delete')
   }
 }
 

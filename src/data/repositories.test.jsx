@@ -119,6 +119,32 @@ describe('화면은 저장소를 바꿔 끼워도 동작한다(메모리 저장�
     await waitFor(() => expect(screen.getByText(/11월 21일/)).toBeTruthy())
   })
 
+  it('저장된 기록이 깨져 있어 홈을 그리다 오류가 나도, 불러오는 중에 멈추지 않고 이유와 다시 불러오기를 보여 준다', async () => {
+    const records = new MemoryRecordRepository()
+    records.listBetween = async () => ({ ok: true, message: '', records: [null] }) // 예전 형식·손상된 문서 흉내
+    renderHome(repos(records))
+    const alerts = await screen.findAllByRole('alert')
+    expect(alerts.some((node) => node.textContent.includes('그리지 못했어요'))).toBe(true)
+  })
+
+  it('저장이 끝나기 전에 다른 화면으로 가도, 저장이 끝나면 바뀌었다고 알린다(홈이 새 기록을 다시 불러오게). 홈으로 끌고 가지는 않는다', async () => {
+    const records = new MemoryRecordRepository({ records: [dayRecord(TODAY, 90)] })
+    const save = records.save.bind(records)
+    let release
+    records.save = (...args) => new Promise((resolve) => (release = () => resolve(save(...args))))
+    const calls = []
+    const view = render(
+      <RepositoryContext.Provider value={repos(records)}>
+        <RecordForm dateKey={TODAY} todayKey={TODAY} onDone={() => calls.push('done')} onChanged={() => calls.push('changed')} />
+      </RepositoryContext.Provider>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: /저장/ }))
+    await waitFor(() => expect(release).toBeTypeOf('function'))
+    view.unmount()
+    release()
+    await waitFor(() => expect(calls).toEqual(['changed']))
+  })
+
   it('기록 입력 화면도 불러오기에 실패하면 다시 불러오기로 이어 갈 수 있다(홈으로 돌아가지 않아도)', async () => {
     const records = new MemoryRecordRepository({ records: [dayRecord(TODAY, 90)], fail: ['load'] })
     render(

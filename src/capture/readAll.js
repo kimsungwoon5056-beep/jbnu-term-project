@@ -11,7 +11,14 @@ export async function readAll(files, { readImage, readCapture, mergeReads, onPro
   const reads = []
   const failed = []
   let opened = 0
+  // 읽기 도구가 잇달아 실패한 횟수. 두 번이면 도구를 못 불러오는 것이니(막힌 인터넷 등) 남은 사진은 기다리지 않는다:
+  // 사진마다 시간 초과(60초)를 다시 기다리면 그동안 저장도 잠긴다. 한 번은 되살아날 수 있어(ocr.js가 새로 만든다) 다음 사진을 읽어 본다.
+  let engineFails = 0
   for (const [index, file] of files.entries()) {
+    if (engineFails >= 2) {
+      failed.push({ name: file.name, kind: 'engine' })
+      continue
+    }
     try {
       for (const threshold of THRESHOLDS) {
         const found = readCapture(await readImage(file, { threshold, onProgress: (progress) => onProgress(index, progress) }))
@@ -19,8 +26,11 @@ export async function readAll(files, { readImage, readCapture, mergeReads, onPro
         if (hasNumber(found) || found.length > 1) break
       }
       opened += 1
+      engineFails = 0
     } catch (error) {
-      failed.push({ name: file.name, kind: error?.kind === 'image' ? 'image' : 'engine' })
+      const kind = error?.kind === 'image' ? 'image' : 'engine'
+      if (kind === 'engine') engineFails += 1
+      failed.push({ name: file.name, kind })
     }
     onProgress(index + 1, 0)
   }

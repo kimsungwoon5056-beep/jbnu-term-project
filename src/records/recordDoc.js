@@ -76,11 +76,17 @@ const FIRESTORE_MESSAGES = {
   'deadline-exceeded': '응답이 늦어지고 있습니다. 잠시 후 다시 시도해 주세요.',
 }
 
-// op: save(저장·지우기) | load(불러오기). 불러오기 거절에 저장 규칙(날짜 창)을 말하지 않고,
-// 저장 시간 초과는 인터넷이 돌아오면 저장될 수 있으므로 실패로 단정하지 않는다.
+// 늦게라도 반영됐는지 확인할 곳
+const CHECK_AT = { record: '목록에서', profile: '"내 모습"에서', match: '대결 첫 화면의 전적에서' }
+
+// op: save(저장) | delete(지우기) | load(불러오기). 불러오기 거절에 저장 규칙(날짜 창)을 말하지 않고,
+// 저장·지우기 시간 초과는 인터넷이 돌아오면 반영될 수 있으므로 실패로 단정하지 않는다.
 export function firestoreErrorMessage(code, what = 'record', op = 'save') {
   const subject = SUBJECTS[what] ?? SUBJECTS.record
   if (code === 'permission-denied') return op === 'load' ? `${subject} 불러올 권한이 없어요. 다시 로그인해 주세요.` : (DENIED[what] ?? DENIED.record)
-  if (code === 'deadline-exceeded' && op === 'save') return `응답이 늦어지고 있어요. 인터넷이 다시 연결되면 ${LATE[what] ?? LATE.record} 저장될 수 있으니, 잠시 뒤 목록에서 확인해 주세요.`
+  if (code === 'deadline-exceeded' && op !== 'load') {
+    const done = op === 'delete' ? '지워질' : '저장될'
+    return `응답이 늦어지고 있어요. 인터넷이 다시 연결되면 ${LATE[what] ?? LATE.record} ${done} 수 있으니, 잠시 뒤 ${CHECK_AT[what] ?? CHECK_AT.record} 확인해 주세요.`
+  }
   return FIRESTORE_MESSAGES[code] ?? `${subject} 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.`
 }

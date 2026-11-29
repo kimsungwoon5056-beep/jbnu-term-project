@@ -32,6 +32,7 @@ function SignedIn({ user, profile, onProfile, onHealth }) {
   const [screen, setScreen] = useState(() => ({ name: hasInvite() ? 'battle' : 'home' })) // home | record { date, capture } | battle | look
   const [logoutError, setLogoutError] = useState('')
   const [toast, setToast] = useState('')
+  const [recordsVersion, setRecordsVersion] = useState(0) // 기록이 저장·삭제될 때마다 늘어, 홈이 다시 불러온다
   const repositories = useRepositories()
   useScrollTop(`${screen.name} ${screen.date ?? ''}`)
   const [todayKey, setTodayKey] = useState(() => toDateKey(new Date()))
@@ -96,6 +97,7 @@ function SignedIn({ user, profile, onProfile, onHealth }) {
         dateKey={screen.date}
         todayKey={todayKey}
         onDone={goHome}
+        onChanged={() => setRecordsVersion((version) => version + 1)}
         focusCapture={screen.capture}
       />
     )
@@ -110,6 +112,7 @@ function SignedIn({ user, profile, onProfile, onHealth }) {
   } else {
     content = (
       <RecordsHome
+        key={recordsVersion}
         profile={profile}
         todayKey={todayKey}
         onEdit={openRecord}

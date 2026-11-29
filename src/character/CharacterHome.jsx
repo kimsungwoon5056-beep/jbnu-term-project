@@ -35,8 +35,13 @@ function CharacterHome({ profile, todayKey, onHealth, onCapture, onBattle, onDay
         setState({ status: 'error', message: result.message })
         return
       }
-      const today = computeTodayMetrics(result.records, todayKey)
-      setState({ status: 'ready', today, character: characterState(today.metrics, today.details, { hasRecord: today.hasRecord }) })
+      // 예전 형식이거나 손상된 기록 때문에 계산이 터져도 "그리고 있어요"에 멈춰 있지 않게 한다.
+      try {
+        const today = computeTodayMetrics(result.records, todayKey)
+        setState({ status: 'ready', today, character: characterState(today.metrics, today.details, { hasRecord: today.hasRecord }) })
+      } catch {
+        setState({ status: 'error', message: '오늘의 나를 그리지 못했어요. 다시 불러와도 같으면 오늘 기록을 다시 저장해 주세요.' })
+      }
     })
     return () => {
       active = false

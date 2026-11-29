@@ -45,6 +45,30 @@ function ClipNote({ note }) {
   ) : null
 }
 
+// 숫자 칸. 값이 blank(기본 0)면 빈칸에 안내 글자만 보여, 0을 지우지 않고 바로 칠 수 있다.
+// onInput(칸의 글자)은 맞춘 값을 돌려준다. 치는 동안은 친 글자를 그대로 두고("030"), 범위를 넘어 값이 바뀌면 바뀐 값을 보여 준다.
+// 칸을 떠나면 값에 맞춰 정리한다("030" → "30").
+function NumberBox({ value, blank = 0, onInput, ...rest }) {
+  const [text, setText] = useState(null) // 치는 중인 글자(null이면 값 그대로)
+  const shown = text ?? (value === blank || value == null ? '' : String(value))
+  return (
+    <input
+      type="number"
+      inputMode="numeric"
+      min="0"
+      placeholder="0"
+      {...rest}
+      value={shown}
+      onChange={(e) => {
+        const raw = e.target.value
+        const final = onInput(raw)
+        setText(raw === '' || Number(raw) === final ? raw : null)
+      }}
+      onBlur={() => setText(null)}
+    />
+  )
+}
+
 // 분 값을 "시간·분" 두 칸으로 입력한다.
 function DurationInput({ label, value, onChange, className = '' }) {
   const hours = Math.floor(value / 60)
@@ -55,27 +79,27 @@ function DurationInput({ label, value, onChange, className = '' }) {
     <div className={`duration ${className}`} role="group" aria-label={label}>
       <span className="duration-label">{label}</span>
       <label>
-        <input
-          type="number"
-          inputMode="numeric"
-          min="0"
+        <NumberBox
           max="24"
           value={hours}
-          onChange={(e) => onChange(clip(toInt(e.target.value) * 60 + minutes, PHONE_LIMITS.maxMinutes, limit))}
+          onInput={(raw) => {
+            const total = clip(toInt(raw) * 60 + minutes, PHONE_LIMITS.maxMinutes, limit)
+            onChange(total)
+            return Math.floor(total / 60)
+          }}
         />
         <span>시간</span>
       </label>
       <label>
-        <input
-          type="number"
-          inputMode="numeric"
-          min="0"
+        <NumberBox
           max="59"
           value={minutes}
-          onChange={(e) => {
+          onInput={(raw) => {
             // 24시간에 분을 더하면 하루를 넘는다: 이것도 말없이 자르지 않고 알린다.
-            const total = hours * 60 + clip(toInt(e.target.value), 59, '분은 59')
-            onChange(total > PHONE_LIMITS.maxMinutes ? clip(total, PHONE_LIMITS.maxMinutes, limit) : total)
+            const sum = hours * 60 + clip(toInt(raw), 59, '분은 59')
+            const total = sum > PHONE_LIMITS.maxMinutes ? clip(sum, PHONE_LIMITS.maxMinutes, limit) : sum
+            onChange(total)
+            return total % 60
           }}
         />
         <span>분</span>
@@ -91,13 +115,14 @@ function CountInput({ label, unit, value, max, onChange, className = '' }) {
     <>
       <label className={`count-input ${className}`}>
         <span>{label}</span>
-        <input
-          type="number"
-          inputMode="numeric"
-          min="0"
+        <NumberBox
           max={max}
           value={value}
-          onChange={(e) => onChange(clip(toInt(e.target.value), max, `${max.toLocaleString('ko-KR')}${unit}`))}
+          onInput={(raw) => {
+            const next = clip(toInt(raw), max, `${max.toLocaleString('ko-KR')}${unit}`)
+            onChange(next)
+            return next
+          }}
         />
         <span>{unit}</span>
       </label>
@@ -130,13 +155,14 @@ function AppList({ title, field, unit, apps, onChange }) {
             onChange={(e) => change(index, { name: e.target.value })}
             aria-label={`${title} ${index + 1} 이름`}
           />
-          <input
-            type="number"
-            inputMode="numeric"
-            min="0"
+          <NumberBox
             max={max}
             value={app[field]}
-            onChange={(e) => change(index, { [field]: clip(toInt(e.target.value), max, `${max.toLocaleString('ko-KR')}${unit}`) })}
+            onInput={(raw) => {
+              const next = clip(toInt(raw), max, `${max.toLocaleString('ko-KR')}${unit}`)
+              change(index, { [field]: next })
+              return next
+            }}
             aria-label={`${title} ${index + 1} ${unit}`}
           />
           <span>{unit}</span>
@@ -228,14 +254,17 @@ export function StepsField({ label = '오늘 걸음', steps, onChange, marked = 
     <>
     <label className={`count-input ${markOf(marked, 'steps')}`}>
       <span>{label}</span>
-      <input
-        type="number"
-        inputMode="numeric"
-        min="0"
+      <NumberBox
         max={PHONE_LIMITS.maxSteps}
         placeholder="모름"
-        value={steps ?? ''}
-        onChange={(e) => onChange(e.target.value === '' ? null : clip(toInt(e.target.value), PHONE_LIMITS.maxSteps, `${PHONE_LIMITS.maxSteps.toLocaleString('ko-KR')}보`))}
+        blank={null}
+        value={steps}
+        onInput={(raw) => {
+          // 걸음은 빈칸이면 "모름"(null)이고, 0은 0걸음이다.
+          const next = raw === '' ? null : clip(toInt(raw), PHONE_LIMITS.maxSteps, `${PHONE_LIMITS.maxSteps.toLocaleString('ko-KR')}보`)
+          onChange(next)
+          return next
+        }}
       />
       <span>걸음</span>
     </label>
