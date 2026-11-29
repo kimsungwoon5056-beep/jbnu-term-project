@@ -17,7 +17,8 @@ function FieldError({ message }) {
 }
 
 // 하루 기록 입력: 캡처로 불러오기 → 확인 → 저장. 스마트폰 사용과 걸음 수만 받는다.
-function RecordForm({ dateKey, todayKey, onDone, focusCapture = false }) {
+// onChanged: 저장·삭제가 끝나면(그 사이 다른 화면으로 갔어도) 부른다. 홈이 바뀐 기록을 다시 불러오게 하는 데 쓴다.
+function RecordForm({ dateKey, todayKey, onDone, onChanged, focusCapture = false }) {
   const { records } = useRepositories()
   const [loadState, setLoadState] = useState({ status: 'loading', message: '' })
   const [record, setRecord] = useState(() => createEmptyRecord(dateKey))
@@ -72,6 +73,7 @@ function RecordForm({ dateKey, todayKey, onDone, focusCapture = false }) {
     setPending(true)
     setMessage('')
     const result = await records.save(record, todayKey)
+    if (result.ok) onChanged?.()
     if (!alive.current) return
     if (result.ok) {
       onDone('저장했어요! 캐릭터가 바로 바뀌었어요.')
@@ -87,6 +89,7 @@ function RecordForm({ dateKey, todayKey, onDone, focusCapture = false }) {
     setPending(true)
     setMessage('')
     const result = await records.remove(dateKey, todayKey)
+    if (result.ok) onChanged?.()
     if (!alive.current) return
     if (result.ok) {
       onDone('기록을 지웠어요.')

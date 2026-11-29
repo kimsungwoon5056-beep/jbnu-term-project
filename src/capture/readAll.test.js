@@ -30,6 +30,31 @@ describe('캡처 여러 장 읽기', () => {
     expect(failed[0].kind).toBe('engine')
   })
 
+  it('읽기 도구가 두 번 잇달아 실패하면 남은 사진은 더 기다리지 않고 바로 실패로 돌린다(사진 수만큼 시간 초과를 기다리지 않게)', async () => {
+    let calls = 0
+    const readImage = async () => {
+      calls += 1
+      throw engineError()
+    }
+    const { result, failed } = await readAll(['a', 'b', 'c', 'd'].map((n) => file(`${n}.png`)), deps(readImage))
+    expect(calls).toBe(2)
+    expect(result).toBeNull()
+    expect(failed.map((item) => item.name)).toEqual(['a.png', 'b.png', 'c.png', 'd.png'])
+    expect(failed.every((item) => item.kind === 'engine')).toBe(true)
+  })
+
+  it('읽기 도구가 한 번 실패해도 다음 사진에서 되살아나면 계속 읽는다', async () => {
+    let calls = 0
+    const readImage = async (f) => {
+      calls += 1
+      if (f.name === 'a.png') throw engineError()
+      return ['120']
+    }
+    const { failed } = await readAll(['a', 'b', 'c'].map((n) => file(`${n}.png`)), deps(readImage))
+    expect(failed.map((item) => item.name)).toEqual(['a.png'])
+    expect(calls).toBe(3)
+  })
+
   it('사진 문제와 엔진(인터넷) 문제를 다른 문구로 안내한다', () => {
     expect(captureErrorText([{ name: 'a.heic', kind: 'image' }])).toContain('사진을 열 수 없어요')
     expect(captureErrorText([{ name: 'a.heic', kind: 'image' }])).toContain('a.heic')

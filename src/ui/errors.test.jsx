@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { useState } from 'react'
 import { fireEvent, render as mount } from '@testing-library/react'
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
@@ -95,6 +96,23 @@ describe('불러오기 실패와 숫자 범위', () => {
     const hours = container.querySelector('.duration input')
     fireEvent.change(hours, { target: { value: '1.5' } })
     expect(total).toBe(90)
+  })
+
+  it('숫자 칸: 0은 빈칸(안내 글자 0)으로 보여 바로 칠 수 있고, 앞자리 0은 칸을 떠나면 정리된다', () => {
+    function Host() {
+      const [phone, setPhone] = useState(() => ({ ...createEmptyPhone(), total: 0 }))
+      return <PhoneFields phone={phone} onChange={setPhone} />
+    }
+    const { container } = mount(<Host />)
+    const minutes = container.querySelectorAll('.duration input')[1]
+    expect(minutes.value).toBe('')
+    expect(minutes.placeholder).toBe('0')
+    fireEvent.change(minutes, { target: { value: '030' } })
+    fireEvent.blur(minutes)
+    expect(minutes.value).toBe('30')
+    // 범위를 넘으면 치는 중에도 바로 맞춘 값으로 바뀐다.
+    fireEvent.change(minutes, { target: { value: '75' } })
+    expect(minutes.value).toBe('59')
   })
 
   it('0보다 작은 숫자도 말없이 바꾸지 않고 0으로 맞췄다고 알린다', () => {
