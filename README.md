@@ -225,7 +225,7 @@ npm run deploy:firebase
 | Template Method | `battle/loop.js`, `battle/phases.js` | `MatchLoop.frame`이 프레임 뼈대(멈춤 확인 → 지금 단계의 `frame`: 명령 모으기 → 한 걸음 → 뒤처리 → 그리기)를 정하고, `PracticeLoop`·`OnlineLoop`는 뼈대를 덮어쓰지 않고 훅 `paused`·`countdown`·`collectCommands`·`afterStep`·`settleTime`·`finish`만 바꿈(연습은 숨긴 탭에서 `paused`가 참) | 연습·온라인의 같은 순서, 다른 입력·동기화·멈춤 | `battle/patterns.test.js` "Template Method"·TestLoop, `hidden.test.js`, `robust.test.js` |
 | State | `battle/phases.js` | Context `MatchLoop.setPhase`, 상태 `Countdown`·`Playing`·`Settling`(온라인의 마지막 상태 주고받기)·`Over`가 이번 프레임 할 일과 다음 상태를 정함 | 루프 곳곳의 단계 if·플래그 | `battle/patterns.test.js` |
 | Command | `battle/input.js`, `battle/bot.js`, `battle/world.js` `commandOf`·`executeCommands`·`COMMANDS` | 입력(사람·봇·시험)이 { type, ... } 명령을 만들고, `commandOf`가 `execute(world, player)`를 가진 명령 객체로 바꿈. Invoker `executeCommands`가 실행, Receiver는 world·player. 못 한 공격·막기는 대기(`combo.queued`·`guardAt`)했다가 실행. 명령 기록만으로 판을 그대로 다시 돌릴 수 있음 | 입력 장치와 게임 규칙 분리, 봇·사람·테스트가 같은 명령, 재생 | `battle/patterns.test.js`(기록 재생), `input.test.js` |
-| Factory Method | `battle/skills.js` `CREATORS`·`expandEvent`, `battle/farSkills.js`, `battle/guard.js` | 시전 이벤트마다 생산자 하나(`accepts`·`create`)가 제품을 만듦: 기본 공격 `Swing`(`melee.js`), 막기 `Guard`·패링 `Parried`, Q 기술 `cast`(`Lunge`·`Teleport`·`Leap`·`Block`·`Shockwave`·`SelfEffect` 등), E 기술 `cast`(`Projectile`·`Trap`·`Turret`). `world.spawnEvent`는 `part.place(world)`만 부름 | 공격·기술이 늘어도 세계 코드에 분기가 늘지 않음 | `battle/patterns.test.js`, `skills.test.js` |
+| Factory Method | `battle/skills.js` `Creator`·`CREATORS`·`expandEvent`, `battle/farSkills.js`, `battle/guard.js` | Creator가 팩토리 메서드 `createProducts(ev)`를 선언하고, 하위 클래스 6개(`BasicAttackCreator`·`GuardCreator`·`ParryCreator`·`FarSkillCreator`·`CounterCreator`·`MeleeSkillCreator`)가 덮어써 각자 제품을 만듦(`accepts`로 맡을 이벤트 판단, 공통 연산 `produce`): 기본 공격 `Swing`(`melee.js`), 막기 `Guard`·패링 `Parried`, Q 기술 `cast`(`Lunge`·`Teleport`·`Leap`·`Block`·`Shockwave`·`SelfEffect` 등), E 기술 `cast`(`Projectile`·`Trap`·`Turret`). `world.spawnEvent`는 `part.place(world)`만 부름 | 공격·기술이 늘어도 세계 코드에 분기가 늘지 않음 | `battle/patterns.test.js`, `skills.test.js` |
 | Observer | `lib/subject.js`, `world.signals` | Subject가 피격·아웃·아이템·막기·패링·폭풍 경고·카운트다운 신호를 알리고, 렌더러(`Renderer.react`, 받은 신호를 모션·화면 효과에 나눠 줌)와 효과음(`soundBoard`)이 각자 구독·해지 | 그리기와 소리를 떼고, 반응하는 쪽을 늘려도 world는 그대로 | `battle/patterns.test.js` |
 | Facade | `auth/authService.js` `createAuthFacade` | 로그인 서브시스템(Firebase Auth의 가입·로그인·로그아웃·상태 구독, auth 객체, 오류 코드)을 `signIn`·`signUp`·`logOut`({ ok, message })·`watch(onUser)` 창구 하나로 감쌈. 화면(`AuthForm`·`App`·`useAuth`)은 Firebase Auth를 직접 부르지 않음 | 화면마다 Firebase 오류 코드·호출 순서를 알아야 하던 결합 | `auth/authFacade.test.js`(가짜 Auth SDK) |
 | Object Pool | `battle/pool.js` | `Pool.acquire`·`sweep`으로 E 기술 발사체와 도트 파편 객체를 다시 씀 | 초당 60번 도는 루프의 객체 생성 줄이기 | `battle/battle.test.js`(대결의 발사체가 풀로 돌아가 다음 발사에 같은 객체로 쓰임) |
@@ -233,7 +233,7 @@ npm run deploy:firebase
 
 ## 테스트
 
-`npm test`로 55개 파일, 631개 테스트를 돌립니다(봇 균형 실험 `balance.test.js`는 `BALANCE=1`일 때만 돈다)(GitHub Actions도 같은 명령).
+`npm test`로 55개 파일, 634개 테스트를 돌립니다(봇 균형 실험 `balance.test.js`는 `BALANCE=1`일 때만 돈다)(GitHub Actions도 같은 명령).
 
 | 영역 | 파일 | 무엇을 확인하나 |
 |---|---|---|

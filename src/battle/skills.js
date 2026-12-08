@@ -7,8 +7,8 @@ import { Guard, Parried } from './guard'
 import { addProjectile, aloft, applyDamage, ARENA, effect, JUMP, keepInside, LAG, landed, playerById, RADIUS, stepShot, truced } from './world'
 
 // 앱 기술(Q): 머리에 스며든 1위 앱 유형마다 하나. 앱 조각이 없으면 가장 강한 "디톡스 실드".
-// Factory Method: 시전 이벤트(누가·어디서·어느 방향)마다 맞는 생산자(아래 CREATORS)가 "제품" 객체를 만든다.
-//   Q 근접 기술은 기술마다 cast, E 원거리 기술은 farSkills.js의 cast, 기본 공격·막기·패링·반격은 표의 생산자가 만든다.
+// Factory Method: 시전 이벤트(누가·어디서·어느 방향)마다 맞는 생산자(아래 Creator 하위 클래스)가 "제품" 객체를 만든다.
+//   Q 근접 기술은 기술마다 cast, E 원거리 기술은 farSkills.js의 cast를 생산자가 불러 만들고, 기본 공격·막기·패링·반격은 생산자가 직접 만든다.
 // 제품(Swing·Lunge·Teleport·Leap·Block·Shockwave·SelfEffect, farSkills의 Projectile·Trap·Turret, guard.js의 Guard·Parried)은
 // 모두 place(world)로 스스로 세계에 놓인다. 그래서 세계(world.spawnEvent)는 제품 종류를 몰라도 되고, 새 기술은 cast만 쓰면 된다.
 // 같은 이벤트면 어느 화면에서도 같은 결과가 나오도록 무작위를 쓰지 않는다.
@@ -353,29 +353,104 @@ export const SKILLS = {
   },
 }
 
-// ---------- 생산자(Creator) 표 ----------
+// ---------- 생산자(Creator) ----------
 // 시전 이벤트 ev: { k: 'shot'|'skill', o, x, y, a, s?, c?, e?, g?, p?, m? } (아이템 줍기 'pick'은 world.js가 따로 처리)
-// 생산자마다 accepts(ev)로 자기가 맡을 이벤트인지 답하고, create(ev)로 제품 목록을 만든다. 위에서부터 처음 맞는 하나가 맡는다.
+// Factory Method(GoF): Creator가 팩토리 메서드 createProducts(ev)를 선언하고, 하위 클래스(ConcreteCreator)가 덮어써
+// 자기 제품(ConcreteProduct)을 만든다. 제품(Product)의 공통 모양은 place(world) 하나다.
+// Creator.produce(ev)는 팩토리 메서드를 불러 제품을 넘기는 공통 연산이고, 무엇이 만들어지는지는 하위 클래스만 안다.
 // 세계(world.spawnEvent)는 expandEvent가 돌려준 제품의 place(world)만 부르므로, 제품이 무엇인지 모른다.
-// 새 종류의 공격은 생산자 하나를 이 표에 더하면 된다(세계·렌더러는 그대로).
-export const CREATORS = [
-  // 기본 공격: 무기(s)의 연속기 c번째 타 → 근접 휘두르기(melee.js Swing)
-  { name: 'basic', accepts: (ev) => ev.k === 'shot', create: (ev) => [Swing.from(ev, moveOf(ev.s, ev.c ?? 0))] },
-  // 막기 자세(guard.js Guard)
-  { name: 'guard', accepts: (ev) => ev.g === 1, create: (ev) => [new Guard({ owner: ev.o })] },
-  // 패링(guard.js Parried): p = 튕겨 낸 상대 id
-  { name: 'parry', accepts: (ev) => ev.g === 2, create: (ev) => (typeof ev.p === 'string' ? [new Parried({ owner: ev.o, target: ev.p })] : []) },
-  // E 원거리 기술(farSkills.js): 발사체·덫·포탑 등
-  { name: 'far', accepts: (ev) => Boolean(ev.e), create: (ev) => farOf(ev.s).cast(ev) },
-  // 손절 반격의 막기에서 나간 반격
-  { name: 'counter', accepts: (ev) => ev.s === 'finance' && ev.c === 1, create: (ev) => [Swing.from(ev, COUNTER)] },
-  // Q 근접 기술: 기술마다 cast가 Swing·Lunge·Teleport·Leap·Block·Shockwave·SelfEffect 등을 만든다
-  { name: 'skill', accepts: (ev) => ev.k === 'skill', create: (ev) => (SKILLS[ev.s] ?? SKILLS.detox).cast(ev) },
-]
+// 새 종류의 공격은 Creator 하위 클래스 하나를 만들어 CREATORS에 더하면 된다(세계·렌더러는 그대로).
+export class Creator {
+  name = 'creator'
+
+  // 이 생산자가 맡을 이벤트인지. 기본은 아무것도 맡지 않는다.
+  accepts() {
+    return false
+  }
+
+  // 팩토리 메서드: 하위 클래스가 덮어써 제품 목록을 만든다.
+  createProducts() {
+    throw new Error(`${this.constructor.name}.createProducts를 하위 클래스에서 구현해야 합니다`)
+  }
+
+  // 공통 연산: 팩토리 메서드가 만든 제품을 넘긴다(없으면 빈 목록).
+  produce(ev) {
+    return this.createProducts(ev) ?? []
+  }
+}
+
+// 기본 공격: 무기(s)의 연속기 c번째 타 → 근접 휘두르기(melee.js Swing)
+class BasicAttackCreator extends Creator {
+  name = 'basic'
+  accepts(ev) {
+    return ev.k === 'shot'
+  }
+  createProducts(ev) {
+    return [Swing.from(ev, moveOf(ev.s, ev.c ?? 0))]
+  }
+}
+
+// 막기 자세(guard.js Guard)
+class GuardCreator extends Creator {
+  name = 'guard'
+  accepts(ev) {
+    return ev.g === 1
+  }
+  createProducts(ev) {
+    return [new Guard({ owner: ev.o })]
+  }
+}
+
+// 패링(guard.js Parried): p = 튕겨 낸 상대 id
+class ParryCreator extends Creator {
+  name = 'parry'
+  accepts(ev) {
+    return ev.g === 2
+  }
+  createProducts(ev) {
+    return typeof ev.p === 'string' ? [new Parried({ owner: ev.o, target: ev.p })] : []
+  }
+}
+
+// E 원거리 기술(farSkills.js): 발사체·덫·포탑 등
+class FarSkillCreator extends Creator {
+  name = 'far'
+  accepts(ev) {
+    return Boolean(ev.e)
+  }
+  createProducts(ev) {
+    return farOf(ev.s).cast(ev)
+  }
+}
+
+// 손절 반격의 막기에서 나간 반격
+class CounterCreator extends Creator {
+  name = 'counter'
+  accepts(ev) {
+    return ev.s === 'finance' && ev.c === 1
+  }
+  createProducts(ev) {
+    return [Swing.from(ev, COUNTER)]
+  }
+}
+
+// Q 근접 기술: 기술마다 cast가 Swing·Lunge·Teleport·Leap·Block·Shockwave·SelfEffect 등을 만든다
+class MeleeSkillCreator extends Creator {
+  name = 'skill'
+  accepts(ev) {
+    return ev.k === 'skill'
+  }
+  createProducts(ev) {
+    return (SKILLS[ev.s] ?? SKILLS.detox).cast(ev)
+  }
+}
+
+// 위에서부터 처음 맞는 하나가 맡는다(순서가 중요: 막기·패링·원거리·반격이 일반 Q 기술보다 먼저).
+export const CREATORS = [new BasicAttackCreator(), new GuardCreator(), new ParryCreator(), new FarSkillCreator(), new CounterCreator(), new MeleeSkillCreator()]
 
 export const creatorOf = (ev) => CREATORS.find((creator) => creator.accepts(ev)) ?? null
 
 // 시전 이벤트 → 제품 목록
 export function expandEvent(ev) {
-  return creatorOf(ev)?.create(ev) ?? []
+  return creatorOf(ev)?.produce(ev) ?? []
 }

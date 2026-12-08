@@ -7,7 +7,7 @@ import { MatchLoop, OnlineLoop } from './loop'
 import { Countdown, Over, Playing, Settling, STEP } from './phases'
 import { seedOf, STORM } from './schedule'
 import { soundBoard } from './sound'
-import { CREATORS, creatorOf, expandEvent } from './skills'
+import { Creator, CREATORS, creatorOf, expandEvent } from './skills'
 import { kiter } from './bot'
 import { FirstPersonView } from './firstPerson/FirstPersonView'
 import { Renderer } from './renderer'
@@ -367,10 +367,48 @@ describe('Factory Method: 시전 이벤트 → 생산자(CREATORS) → 제품', 
     expect(new Set(EVENTS.map((ev) => creatorOf(ev).name)).size).toBe(EVENTS.length)
   })
 
+  it('생산자는 모두 Creator의 하위 클래스이고, 각자 팩토리 메서드 createProducts를 덮어써 자기 제품을 만든다', () => {
+    expect(CREATORS.length).toBeGreaterThan(0)
+    for (const creator of CREATORS) {
+      expect(creator, creator.name).toBeInstanceOf(Creator)
+      const Concrete = creator.constructor
+      expect(Concrete, creator.name).not.toBe(Creator)
+      expect(Object.hasOwn(Concrete.prototype, 'createProducts'), `${Concrete.name}.createProducts`).toBe(true)
+      expect(Object.hasOwn(Concrete.prototype, 'accepts'), `${Concrete.name}.accepts`).toBe(true)
+    }
+    expect(new Set(CREATORS.map((creator) => creator.constructor)).size).toBe(CREATORS.length)
+  })
+
+  it('Creator 자체는 제품을 만들지 않는다: 하위 클래스가 createProducts를 덮어쓰지 않으면 알려 준다', () => {
+    class Unfinished extends Creator {}
+    expect(() => new Unfinished().produce({ k: 'shot' })).toThrow(/createProducts/)
+    expect(new Unfinished().accepts({ k: 'shot' })).toBe(false)
+  })
+
+  it('Creator.produce는 팩토리 메서드가 돌려준 제품을 그대로 넘기고, 제품이 없으면 빈 목록을 준다', () => {
+    class Empty extends Creator {
+      createProducts() {
+        return null
+      }
+    }
+    expect(new Empty().produce({})).toEqual([])
+    const ev = at({ k: 'shot', s: 'detox', c: 0 })
+    expect(creatorOf(ev).produce(ev)).toEqual(expandEvent(ev))
+  })
+
   it('세계(spawnEvent)는 제품 종류를 모른다: 생산자를 표에 더하면 세계를 고치지 않아도 그 제품이 놓인다', () => {
     const world = duelWorld()
     const placed = []
-    CREATORS.unshift({ name: 'test', accepts: (ev) => ev.s === 'zz', create: () => [{ place: (w) => placed.push(w) }] })
+    class TestCreator extends Creator {
+      name = 'test'
+      accepts(ev) {
+        return ev.s === 'zz'
+      }
+      createProducts() {
+        return [{ place: (w) => placed.push(w) }]
+      }
+    }
+    CREATORS.unshift(new TestCreator())
     try {
       spawnEvent(world, at({ k: 'skill', s: 'zz' }))
     } finally {
